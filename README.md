@@ -134,10 +134,21 @@ Es idempotente: si ya existe algún administrador, no hace nada.
   Filtro opcional por rol (ej. `?rol=conductor` para poblar selectores de asignación).
 - `POST /usuarios` — crea usuario. Requiere rol `administrador` (cualquier rol
   destino) o `ejecutivo` (solo puede crear `cliente`); cualquier otro caso, 403.
+- `POST /auth/recuperar-password` — público. `{ rut }`. Envía al correo registrado
+  un enlace de un solo uso (vigente `PASSWORD_RESET_TTL_MINUTES`, 60 por defecto)
+  hacia `PASSWORD_RESET_URL_BASE?token=...`. **Siempre responde `202` igual**,
+  exista o no la cuenta (no revela qué RUT están registrados); no envía a
+  `cliente`, cuentas inactivas ni correos placeholder `sin-correo+...`. Máximo un
+  correo por minuto y usuario; un pedido nuevo invalida los enlaces anteriores.
+  Ver "Correo saliente" más abajo.
+- `POST /auth/restablecer-password` — público. `{ token, newPassword }` (8–12
+  caracteres). Consume el token de forma atómica (solo una solicitud puede
+  usarlo), cambia la contraseña y revoca todas las sesiones del usuario.
+  `400 invalid_reset_token` si el enlace es inválido, ya usado o expiró.
 - `POST /usuarios/:id/forzar-reset-password` — solo `administrador`. `{ newPassword }`.
   Acción administrativa directa (no pasa por correo — eso es la recuperación
-  autoservicio, todavía no implementada). Revoca todas las sesiones activas
-  del usuario afectado.
+  autoservicio de arriba). Revoca todas las sesiones activas del usuario
+  afectado.
 - `PATCH /usuarios/:id/email` — solo `administrador`. `{ newEmail }`. Cambia el
   correo de cualquier otro usuario sin pedirle su contraseña.
 - `GET /ws?token=` — WebSocket real de sincronización (ver sección propia mas abajo).
@@ -225,9 +236,44 @@ conductor solo lo suyo). Registro de conexiones en memoria
 (`src/realtime/broadcaster.ts`) — funciona para un solo proceso backend; si
 se escala horizontalmente hay que moverlo a un pub/sub externo (Redis, etc.).
 
+## Correo saliente (Gmail API, Google Workspace)
+
+`MAIL_PROVIDER=gmail` envía con la Gmail API usando una **cuenta de servicio con
+delegación de dominio** que suplanta a `MAIL_SENDER` (hoy `contacto@elrebusque.cl`).
+Sin refresh tokens ni pantalla de consentimiento; sin dependencias nuevas (el JWT
+se firma con `node:crypto`).
+
+| Variable | Descripción |
+|---|---|
+| `MAIL_PROVIDER` | `log` (por defecto: no envía, imprime en consola) o `gmail` |
+| `GMAIL_SERVICE_ACCOUNT_FILE` | Ruta de la clave JSON (en contenedor: `/app/secrets/gmail-service-account.json`) |
+| `MAIL_SENDER` | Buzón del dominio a suplantar y remitente |
+| `MAIL_FROM_NAME` | Nombre visible del remitente (por defecto `El Rebusque`) |
+| `PASSWORD_RESET_URL_BASE` | URL de la pantalla web que recibe `?token=` |
+| `PASSWORD_RESET_TTL_MINUTES` | Vigencia del enlace (60) |
+
+- La clave JSON vive en `backend/secrets/` (ignorada por git y por el build de la
+  imagen) y se monta de solo lectura. **Nunca** va al repo ni a la imagen.
+- Proyecto Google Cloud `rebusque-mailer`, cuenta de servicio
+  `rebusque-mailer@rebusque-mailer.iam.gserviceaccount.com`. Delegación autorizada en
+  Admin Workspace → Controles de API → Delegación de todo el dominio, con el único
+  scope `https://www.googleapis.com/auth/gmail.send`.
+- La política de organización `iam.managed.disableServiceAccountKeyCreation` se
+  desactivó solo en ese proyecto para crear la clave.
+- Cada envío queda en `notificaciones_log` (`evento = recuperacion_password`,
+  `exitoso`). Los fallos de envío no llegan al cliente HTTP; se registran en el log.
+- **Identidad de los correos**: replican el layout de los de la landing
+  (`Rebusque_page/emails/components/layout.tsx`): cabecera blanca con logo y filete
+  magenta, cuerpo con etiqueta magenta y título navy, botón magenta y pie navy con
+  contactos. Layout compartido en `src/lib/mailer/brand-layout.ts`; cada correo
+  (hoy `recuperacion.email.ts`) solo aporta su cuerpo. El logo va **incrustado**
+  (`assets/email/logo-elrebusque.png`, referenciado por `cid:`), porque Gmail no
+  muestra SVG y así no depende de ninguna URL pública. Si cambia el logo en la
+  landing hay que regenerar ese PNG.
+- Pruebas: `bun test` (armado MIME, plantilla e identidad).
+
 ## Pendiente (ver vault `RebusqueAPP/backend/backend.md` para detalle funcional completo)
 
-- **Recuperación de contraseña autoservicio por correo** — deliberadamente diferido
-  (requiere decidir proveedor SMTP y plantillas, ver nota en backend.md del vault).
-  La tabla `password_reset_tokens` ya existe en el esquema, sin usar todavía.
-- Notificaciones (envío real correo + FCM) y seguimiento en tiempo real de conductores — post-MVP
+- Pantalla web que recibe `?token=` y llama a `POST /auth/restablecer-password`
+  (a cargo de `web-nextjs`).
+- Notificaciones (resto de eventos por correo + FCM) y seguimiento en tiempo real de conductores — post-MVP

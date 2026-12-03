@@ -14,3 +14,17 @@ export const cambiarEmailPropioBodySchema = z.object({
   newEmail: z.string().email(),
 });
 export type CambiarEmailPropioBody = z.infer<typeof cambiarEmailPropioBodySchema>;
+
+export const recuperarPasswordBodySchema = z.object({
+  rut: z.string().min(3),
+});
+export type RecuperarPasswordBody = z.infer<typeof recuperarPasswordBodySchema>;
+
+export const restablecerPasswordBodySchema = z.object({
+  token: z.string().min(1).max(128),
+  newPassword: z
+    .string()
+    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .max(12, "La contraseña no puede superar 12 caracteres"),
+});
+export type RestablecerPasswordBody = z.infer<typeof restablecerPasswordBodySchema>;

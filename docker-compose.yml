@@ -17,6 +17,9 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    volumes:
+      # Clave de la cuenta de servicio de Gmail (no va en la imagen; ver README).
+      - ./secrets:/app/secrets:ro,z
     ports:
       - "127.0.0.1:5002:5002"
     networks:

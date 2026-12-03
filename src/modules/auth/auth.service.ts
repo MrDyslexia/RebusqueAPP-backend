@@ -1,4 +1,4 @@
-import { and, eq, isNull, ne } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import {
   usuarios,
@@ -6,11 +6,14 @@ import {
   dispositivosHistorial,
   sesiones,
   notificacionesLog,
+  passwordResetTokens,
 } from "../../db/schema.js";
 import { normalizeRut } from "../../lib/rut.js";
-import { hashPassword, verifyPassword, generateOpaqueToken } from "../../lib/security.js";
+import { hashPassword, verifyPassword, generateOpaqueToken, hashToken } from "../../lib/security.js";
 import { Errors, AppError } from "../../lib/errors.js";
 import { env } from "../../config/env.js";
+import { mailer } from "../../lib/mailer/index.js";
+import { buildPasswordResetEmail } from "./recuperacion.email.js";
 import type { AuthUser } from "../../plugins/auth.js";
 import type { LoginBody } from "./auth.schemas.js";
 
@@ -170,4 +173,133 @@ export async function cambiarEmailPropio(actor: AuthUser, currentPassword: strin
     .where(eq(usuarios.id, actor.id));
 
   return { id: usuario.id, email: newEmail };
+}
+
+// --- Recuperacion de contraseña por correo -------------------------------
+//
+// Se identifica por RUT (es el identificador de login) y el correo va al email
+// registrado. Nunca se revela si la cuenta existe: el endpoint responde igual
+// en todos los casos y los motivos de descarte solo quedan en el log.
+
+const RESET_MIN_INTERVAL_MS = 60_000;
+// Base para la clave del lock consultivo (evita colisionar con otros usos futuros).
+const RESET_LOCK_BASE = 7_300_000_000_000;
+const PLACEHOLDER_EMAIL = /^sin-correo\+/;
+
+interface ResetLogger {
+  error: (obj: unknown, msg?: string) => void;
+}
+
+// Devuelve de inmediato y hace TODO el trabajo (busqueda, token, correo) en
+// segundo plano: asi el tiempo de respuesta es identico exista o no la cuenta.
+export function solicitarRecuperacionPassword(rutInput: string, log: ResetLogger): void {
+  void procesarSolicitudRecuperacion(rutInput, log).catch((error) => {
+    log.error({ err: error }, "Fallo el procesamiento de la recuperación de contraseña");
+  });
+}
+
+async function procesarSolicitudRecuperacion(rutInput: string, log: ResetLogger): Promise<void> {
+  let rut: string;
+  try {
+    rut = normalizeRut(rutInput);
+  } catch {
+    return;
+  }
+
+  const [usuario] = await db.select().from(usuarios).where(eq(usuarios.rut, rut)).limit(1);
+  if (!usuario || !usuario.activo || usuario.rol === "cliente" || PLACEHOLDER_EMAIL.test(usuario.email)) return;
+
+  const { raw, hash } = generateOpaqueToken();
+  const ahora = new Date();
+  const expiresAt = new Date(ahora.getTime() + env.PASSWORD_RESET_TTL_MINUTES * 60_000).toISOString();
+
+  const emitido = await db.transaction(async (tx) => {
+    // Lock consultivo por usuario: serializa solicitudes concurrentes para que
+    // el limite de 1 correo por minuto sea atomico (check-then-insert sin esto
+    // deja pasar rafagas simultaneas).
+    await tx.execute(sql`select pg_advisory_xact_lock(${RESET_LOCK_BASE + usuario.id}::bigint)`);
+
+    // Anti-spam hacia la bandeja de la victima.
+    const [ultimo] = await tx
+      .select({ createdAt: passwordResetTokens.createdAt })
+      .from(passwordResetTokens)
+      .where(eq(passwordResetTokens.usuarioId, usuario.id))
+      .orderBy(desc(passwordResetTokens.createdAt))
+      .limit(1);
+    if (ultimo && Date.now() - new Date(ultimo.createdAt).getTime() < RESET_MIN_INTERVAL_MS) return false;
+
+    // Solo el ultimo enlace pedido es valido: se invalidan los anteriores.
+    await tx
+      .update(passwordResetTokens)
+      .set({ usedAt: ahora.toISOString() })
+      .where(and(eq(passwordResetTokens.usuarioId, usuario.id), isNull(passwordResetTokens.usedAt)));
+    await tx.insert(passwordResetTokens).values({ usuarioId: usuario.id, token: hash, expiresAt });
+    return true;
+  });
+  if (!emitido) return;
+
+  let exitoso = false;
+  try {
+    const mensaje = await buildPasswordResetEmail({
+      to: usuario.email,
+      nombre: usuario.primerNombre,
+      resetUrl: `${env.PASSWORD_RESET_URL_BASE}?token=${raw}`,
+      ttlMinutes: env.PASSWORD_RESET_TTL_MINUTES,
+    });
+    await mailer.send(mensaje);
+    exitoso = true;
+  } catch (error) {
+    log.error({ err: error, usuarioId: usuario.id }, "No se pudo enviar el correo de recuperación");
+  }
+  try {
+    await db.insert(notificacionesLog).values({
+      usuarioId: usuario.id,
+      canal: "correo",
+      evento: "recuperacion_password",
+      enviadoAt: exitoso ? new Date().toISOString() : null,
+      exitoso,
+    });
+  } catch (error) {
+    log.error({ err: error, usuarioId: usuario.id }, "No se pudo registrar la notificación de recuperación");
+  }
+}
+
+export async function restablecerPassword(token: string, newPassword: string): Promise<void> {
+  const passwordHash = await hashPassword(newPassword);
+  const tokenHash = hashToken(token);
+  const ahora = new Date().toISOString();
+
+  await db.transaction(async (tx) => {
+    // El UPDATE ... RETURNING consume el token de forma atomica: dos
+    // solicitudes simultaneas con el mismo enlace no pueden ganar ambas.
+    const [consumido] = await tx
+      .update(passwordResetTokens)
+      .set({ usedAt: ahora })
+      .where(
+        and(
+          eq(passwordResetTokens.token, tokenHash),
+          isNull(passwordResetTokens.usedAt),
+          gt(passwordResetTokens.expiresAt, ahora)
+        )
+      )
+      .returning({ usuarioId: passwordResetTokens.usuarioId });
+    if (!consumido) throw Errors.invalidResetToken();
+
+    const [actualizado] = await tx
+      .update(usuarios)
+      .set({ passwordHash, updatedAt: ahora })
+      .where(and(eq(usuarios.id, consumido.usuarioId), eq(usuarios.activo, true)))
+      .returning({ id: usuarios.id });
+    // Cuenta desactivada despues de pedir el enlace: se deshace todo.
+    if (!actualizado) throw Errors.invalidResetToken();
+
+    await tx
+      .update(sesiones)
+      .set({ revokedAt: ahora })
+      .where(and(eq(sesiones.usuarioId, consumido.usuarioId), isNull(sesiones.revokedAt)));
+    await tx
+      .update(passwordResetTokens)
+      .set({ usedAt: ahora })
+      .where(and(eq(passwordResetTokens.usuarioId, consumido.usuarioId), isNull(passwordResetTokens.usedAt)));
+  });
 }

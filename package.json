@@ -12,7 +12,8 @@
     "simular:posiciones": "bun run scripts/simular-posiciones.ts",
     "limpiar:simulacion": "bun run scripts/limpiar-simulacion-conductores.ts",
     "typecheck": "tsc --noEmit",
-    "deploy": "bash scripts/deploy.sh"
+    "deploy": "bash scripts/deploy.sh",
+    "test": "bun test"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.0",
