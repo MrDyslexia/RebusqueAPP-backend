@@ -11,8 +11,8 @@ export const DEMO_SUCURSALES = [
 
 const people = [
   ["ejecutivo", "Camila", "Isabel", "Rojas", "Muñoz"], ["ejecutivo", "Matías", "Andrés", "Vega", "Silva"],
-  ...["Javiera", "Benjamín", "Valentina", "Tomás", "Fernanda", "Diego", "Antonia", "Nicolás"].map((n, i) => ["conductor", n, "Ignacio", ["Pérez", "Soto", "Araya", "Díaz", "Torres", "Contreras", "Flores", "Sepúlveda"][i]!, ["Lagos", "Vidal", "Navarro", "Cáceres", "Riquelme", "Carrasco", "Guzmán", "Mella"][i]!]),
-  ...["Sofía", "Martín", "Isidora", "Agustín", "Emilia", "Vicente", "Florencia", "Joaquín", "Amanda", "Gabriel", "Catalina", "Lucas", "Josefa", "Maximiliano"].map((n, i) => ["cliente", n, "María", ["González", "Rodríguez", "López", "Hernández", "Martínez", "García", "Fuentes", "Vargas", "Castro", "Reyes", "Gutiérrez", "Álvarez", "Romero", "Morales"][i]!, ["Bravo", "Pino", "Valdés", "Molina", "Ortega", "Silva", "Rojas", "Espinoza", "Torres", "Núñez", "Campos", "Figueroa", "Leiva", "Herrera"][i]!]),
+  ...["Javiera", "Benjamín", "Valentina", "Tomás", "Fernanda", "Diego", "Antonia", "Nicolás"].map((n, i) => ["conductor", n, ["Alejandra", "Ignacio", "Belén", "Andrés", "Paz", "Esteban", "Constanza", "Felipe"][i]!, ["Pérez", "Soto", "Araya", "Díaz", "Torres", "Contreras", "Flores", "Sepúlveda"][i]!, ["Lagos", "Vidal", "Navarro", "Cáceres", "Riquelme", "Carrasco", "Guzmán", "Mella"][i]!]),
+  ...["Sofía", "Martín", "Isidora", "Agustín", "Emilia", "Vicente", "Florencia", "Joaquín", "Amanda", "Gabriel", "Catalina", "Lucas", "Josefa", "Maximiliano"].map((n, i) => ["cliente", n, ["Paz", "José", "Antonia", "Ignacio", "Belén", "Antonio", "Fernanda", "Andrés", "Isabel", "Alberto", "Francisca", "Eduardo", "Soledad", "Patricio"][i]!, ["González", "Rodríguez", "López", "Hernández", "Martínez", "García", "Fuentes", "Vargas", "Castro", "Reyes", "Gutiérrez", "Álvarez", "Romero", "Morales"][i]!, ["Bravo", "Pino", "Valdés", "Molina", "Ortega", "Silva", "Rojas", "Espinoza", "Torres", "Núñez", "Campos", "Figueroa", "Leiva", "Herrera"][i]!]),
 ] as string[][];
 
 export function demoRut(body: string): string { return `${body}-${computeDv(body)}`; }
