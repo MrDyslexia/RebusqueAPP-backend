@@ -19,6 +19,11 @@ async function main() {
     const ownerId = adminRows[0]?.id ?? null;
     const insertedUsers = await tx.insert(usuarios).values(buildDemoUsers(passwordHash).map((u) => ({ ...u, creadoPor: ownerId }))).returning({ id: usuarios.id, rol: usuarios.rol });
     // Sucursales reales: se reutilizan si existen (por nombre) y solo se crean las que faltan.
+    // Si ya existen, se sincronizan telefono/horario reales (los datos de contacto
+    // son parte de la demo y pueden venir de una base que no los tenia).
+    for (const s of DEMO_SUCURSALES) {
+      await tx.update(sucursales).set({ telefono: s.telefono, horarioAtencion: s.horarioAtencion }).where(eq(sucursales.nombre, s.nombre));
+    }
     const existentes = await tx.select({ id: sucursales.id, nombre: sucursales.nombre }).from(sucursales).where(inArray(sucursales.nombre, DEMO_SUCURSALES.map((s) => s.nombre)));
     const faltantes = DEMO_SUCURSALES.filter((s) => !existentes.some((e) => e.nombre === s.nombre));
     const creadas = faltantes.length ? await tx.insert(sucursales).values(faltantes.map((s) => ({ ...s, activa: true }))).returning({ id: sucursales.id, nombre: sucursales.nombre }) : [];

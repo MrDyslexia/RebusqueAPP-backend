@@ -20,7 +20,7 @@ export async function sucursalesRoutes(app: FastifyInstance) {
     { preHandler: [app.authenticate, app.requireRole("administrador")] },
     async (request, reply) => {
       const body = crearSucursalBodySchema.parse(request.body);
-      const sucursal = await crearSucursal(request.user!, body.nombre, body.direccion);
+      const sucursal = await crearSucursal(request.user!, body);
       return reply.status(201).send({ sucursal });
     }
   );

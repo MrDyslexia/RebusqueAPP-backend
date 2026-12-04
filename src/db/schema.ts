@@ -120,6 +120,8 @@ export const sucursales = pgTable("sucursales", {
 	id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity({ name: "sucursales_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
 	nombre: varchar({ length: 150 }).notNull(),
 	direccion: text().notNull(),
+	telefono: varchar({ length: 30 }),
+	horarioAtencion: text("horario_atencion"),
 	activa: boolean().default(true).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 });

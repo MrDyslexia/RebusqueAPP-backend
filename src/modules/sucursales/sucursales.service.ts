@@ -10,9 +10,19 @@ function requireAdmin(actor: AuthUser) {
   }
 }
 
-export async function crearSucursal(actor: AuthUser, nombre: string, direccion: string) {
+export interface SucursalInput {
+  nombre: string;
+  direccion: string;
+  telefono?: string | null;
+  horarioAtencion?: string | null;
+}
+
+export async function crearSucursal(actor: AuthUser, input: SucursalInput) {
   requireAdmin(actor);
-  const [nueva] = await db.insert(sucursales).values({ nombre, direccion }).returning();
+  const [nueva] = await db
+    .insert(sucursales)
+    .values({ nombre: input.nombre, direccion: input.direccion, telefono: input.telefono ?? null, horarioAtencion: input.horarioAtencion ?? null })
+    .returning();
   return nueva!;
 }
 
@@ -30,7 +40,7 @@ export async function obtenerSucursal(id: number) {
 export async function actualizarSucursal(
   actor: AuthUser,
   id: number,
-  cambios: { nombre?: string; direccion?: string; activa?: boolean }
+  cambios: { nombre?: string; direccion?: string; telefono?: string | null; horarioAtencion?: string | null; activa?: boolean }
 ) {
   requireAdmin(actor);
   await obtenerSucursal(id);

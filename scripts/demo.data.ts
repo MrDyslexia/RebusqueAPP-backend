@@ -7,8 +7,8 @@ export const DEMO_DOMAIN = "@demo.rebusque.test";
 // La demo no es duena de estas filas: el seed las reutiliza si ya existen y
 // limpiar-demo nunca las borra. El esquema no guarda telefono ni horario.
 export const DEMO_SUCURSALES = [
-  { nombre: "Sucursal Maipú", direccion: "Belarmino Osorio 25, Maipú" },
-  { nombre: "Sucursal Recoleta", direccion: "Palestina 48, Recoleta" },
+  { nombre: "Sucursal Maipú", direccion: "Belarmino Osorio 25, Maipú", telefono: "+56 9 8695 8947", horarioAtencion: "Lunes a viernes 9:00–18:00 · Sábado 9:00–13:00" },
+  { nombre: "Sucursal Recoleta", direccion: "Palestina 48, Recoleta", telefono: "+56 9 6746 3289", horarioAtencion: "Lunes a viernes 9:30–18:00 · Sábado cerrado" },
 ] as const;
 
 const people = [

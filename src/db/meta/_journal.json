@@ -8,6 +8,13 @@
       "when": 1789280172241,
       "tag": "0000_freezing_madrox",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1764892800000,
+      "tag": "0001_sucursales_contacto",
+      "breakpoints": true
     }
   ]
 }
