@@ -7,6 +7,7 @@ import {
   actualizarDatosUsuarioBodySchema,
   listarUsuariosQuerySchema,
   actualizarAccesoSeguimientoBodySchema,
+  actualizarActivoUsuarioBodySchema,
 } from "./usuarios.schemas.js";
 import {
   crearUsuario,
@@ -17,6 +18,7 @@ import {
   listarEncomiendasDeCliente,
   listarEncomiendasCreadasPorEjecutivo,
   actualizarAccesoSeguimiento,
+  actualizarActivoUsuario,
 } from "./usuarios.service.js";
 import { estaConectadoEnTiempoReal } from "../../realtime/broadcaster.js";
 
@@ -102,6 +104,19 @@ export async function usuariosRoutes(app: FastifyInstance) {
       const body = actualizarDatosUsuarioBodySchema.parse(request.body);
       const usuario = await actualizarDatosUsuario(request.user!, id, body);
       return reply.send({ usuario });
+    }
+  );
+
+  // Da de baja / reactiva un usuario. Solo administrador; desactivar revoca
+  // sus sesiones. Un administrador no puede desactivarse a si mismo.
+  app.patch(
+    "/usuarios/:id/activo",
+    { preHandler: [app.authenticate, app.requireRole("administrador")] },
+    async (request, reply) => {
+      const { id } = idParamSchema.parse(request.params);
+      const body = actualizarActivoUsuarioBodySchema.parse(request.body);
+      const result = await actualizarActivoUsuario(request.user!, id, body.activo);
+      return reply.send(result);
     }
   );
 

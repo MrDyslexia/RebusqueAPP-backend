@@ -165,6 +165,29 @@ export async function forzarResetPassword(actor: AuthUser, usuarioId: number, ne
   return { id: usuarioId };
 }
 
+// Dar de baja (desactivar) un usuario sin borrarlo. Solo administrador. Al
+// desactivar se revocan todas sus sesiones activas: no podra loguear ni usar
+// un token vigente. La reactivacion es solo poner `activo: true`. Un
+// administrador no puede desactivar su propia cuenta (evita quedarse fuera).
+export async function actualizarActivoUsuario(actor: AuthUser, usuarioId: number, activo: boolean) {
+  requireAdmin(actor);
+
+  if (!activo && actor.id === usuarioId) throw Errors.noPuedesDesactivarte();
+
+  const [usuario] = await db.select({ id: usuarios.id, activo: usuarios.activo }).from(usuarios).where(eq(usuarios.id, usuarioId)).limit(1);
+  if (!usuario) throw Errors.notFound("Usuario");
+
+  const ahora = new Date().toISOString();
+  await db.transaction(async (tx) => {
+    await tx.update(usuarios).set({ activo, updatedAt: ahora }).where(eq(usuarios.id, usuarioId));
+    if (!activo) {
+      await tx.update(sesiones).set({ revokedAt: ahora }).where(and(eq(sesiones.usuarioId, usuarioId), isNull(sesiones.revokedAt)));
+    }
+  });
+
+  return { id: usuarioId, activo };
+}
+
 // "administrador puede ... cambiar el correo de otro usuario" (backend.md).
 export async function cambiarEmailDeUsuario(actor: AuthUser, usuarioId: number, newEmail: string) {
   requireAdmin(actor);

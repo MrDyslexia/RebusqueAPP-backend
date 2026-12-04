@@ -29,6 +29,8 @@ export const Errors = {
     new AppError(400, "password_igual", "La nueva contraseña debe ser distinta de la actual"),
   invalidResetToken: () =>
     new AppError(400, "invalid_reset_token", "El enlace de recuperación es inválido o ya expiró"),
+  noPuedesDesactivarte: () =>
+    new AppError(400, "no_puedes_desactivarte", "No puedes desactivar tu propia cuenta"),
   emailEnUso: () => new AppError(409, "email_en_uso", "Ese correo ya esta en uso por otro usuario"),
   notAssignedConductor: () =>
     new AppError(403, "not_assigned_conductor", "No es el conductor asignado a esta encomienda"),

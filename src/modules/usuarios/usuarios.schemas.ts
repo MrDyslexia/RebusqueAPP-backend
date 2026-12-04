@@ -47,3 +47,7 @@ export const listarUsuariosQuerySchema = z.object({
 export const actualizarAccesoSeguimientoBodySchema = z.object({
   bloqueado: z.boolean(),
 });
+
+export const actualizarActivoUsuarioBodySchema = z.object({
+  activo: z.boolean(),
+});
