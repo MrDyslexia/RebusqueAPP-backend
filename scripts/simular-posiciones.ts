@@ -15,12 +15,15 @@
 // Sin SIM_DURACION_MIN corre indefinido (loop de la ruta) hasta Ctrl+C --
 // pensado para dejarlo andando mientras se mira /seguimiento en el navegador.
 import { SIM_CONDUCTORES, SIM_PASSWORD } from "./simulacion-conductores.data.js";
+import { DEMO_CONDUCTORES, DEMO_PASSWORD } from "./demo.data.js";
 
 const BASE_URL = process.env.SIM_BASE_URL ?? "http://127.0.0.1:5002";
 const DURACION_MIN = Number(process.env.SIM_DURACION_MIN ?? 0); // 0 = infinito
 const PASOS_POR_SEGMENTO = Number(process.env.SIM_PASOS_POR_SEGMENTO ?? 12);
 const JITTER_METROS = Number(process.env.SIM_JITTER_METROS ?? 4);
 const INTERVALO_MS = 1000; // misma cadencia esperada del contrato DEP-002
+const CONDUCTORES = process.env.SIM_DEMO === "1" ? DEMO_CONDUCTORES : SIM_CONDUCTORES;
+const PASSWORD = process.env.SIM_DEMO === "1" ? DEMO_PASSWORD : SIM_PASSWORD;
 
 // Loop de waypoints alrededor de Providencia/Las Condes (Santiago). No hace
 // falta que siga calles reales pixel-perfect -- alcanza con que sea un loop
@@ -72,7 +75,7 @@ async function login(rut: string): Promise<string> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       rut,
-      password: SIM_PASSWORD,
+      password: PASSWORD,
       // Estable entre corridas: evita que cada re-run dispare el flujo de
       // "dispositivo reemplazado" (notifica administradores, ver
       // auth.service.ts upsertDispositivo) por ruido de este script.
@@ -100,7 +103,7 @@ async function enviarPosicion(token: string, latitud: number, longitud: number):
 }
 
 async function simularConductor(
-  conductor: (typeof SIM_CONDUCTORES)[number],
+  conductor: (typeof CONDUCTORES)[number],
   indiceInicialRuta: number,
   delayInicialMs: number,
   finGlobal: number
@@ -151,7 +154,7 @@ async function simularConductor(
 }
 
 async function main() {
-  console.log(`Simulando ${SIM_CONDUCTORES.length} conductores contra ${BASE_URL}`);
+  console.log(`Simulando ${CONDUCTORES.length} conductores contra ${BASE_URL}`);
   console.log(
     DURACION_MIN > 0
       ? `Duracion: ${DURACION_MIN} min`
@@ -159,10 +162,10 @@ async function main() {
   );
 
   const finGlobal = DURACION_MIN > 0 ? Date.now() + DURACION_MIN * 60_000 : 0;
-  const pasoInicialEntreConductores = Math.floor(RUTA.length / SIM_CONDUCTORES.length);
+  const pasoInicialEntreConductores = Math.floor(RUTA.length / CONDUCTORES.length);
 
   await Promise.all(
-    SIM_CONDUCTORES.map((conductor, i) =>
+    CONDUCTORES.map((conductor, i) =>
       simularConductor(conductor, i * pasoInicialEntreConductores, i * 1500, finGlobal)
     )
   );

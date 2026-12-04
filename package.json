@@ -8,6 +8,8 @@
     "start": "bun run src/server.ts",
     "db:pull": "bun run scripts/db-pull.ts",
     "seed:admin": "bun run scripts/seed-admin.ts",
+    "seed:demo": "bun run scripts/seed-demo.ts",
+    "limpiar:demo": "bun run scripts/limpiar-demo.ts",
     "seed:simulacion": "bun run scripts/seed-simulacion-conductores.ts",
     "simular:posiciones": "bun run scripts/simular-posiciones.ts",
     "limpiar:simulacion": "bun run scripts/limpiar-simulacion-conductores.ts",

@@ -168,6 +168,18 @@ Es idempotente: si ya existe algún administrador, no hace nada.
 
 ## Encomiendas
 
+### Datos demo
+
+`bun run seed:demo` crea cuentas y operaciones sintéticas idempotentemente. Usa `DEMO_PASSWORD` (por defecto `Demo12345`, 8–12 caracteres); `bun run seed:demo -- --reset` limpia antes de recrear. `bun run limpiar:demo` elimina filas demo identificadas por el dominio `@demo.rebusque.test` y las sucursales reservadas.
+
+Para mantener conductores visibles en el mapa (posiciones caducan tras unos 20 segundos), iniciar API y luego ejecutar desde `backend/`:
+
+```bash
+SIM_DEMO=1 SIM_BASE_URL=http://127.0.0.1:5099 bun run simular:posiciones
+```
+
+Usa `SIM_BASE_URL` para apuntar el simulador a otra instancia.
+
 Máquina de estados completa (`src/modules/encomiendas/`), probada end-to-end contra
 el contenedor real (rama con retiro, rama sin retiro, 3 fallas → finalización
 automática, cancelación, consulta pública).
