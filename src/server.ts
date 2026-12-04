@@ -17,6 +17,7 @@ import { purgarPosicionesAntiguas } from "./modules/posiciones/posiciones.servic
 import { AppError } from "./lib/errors.js";
 import { resolveUserFromToken } from "./plugins/auth.js";
 import { registerConnection, iniciarKeepAlive } from "./realtime/broadcaster.js";
+import { revalidarUsuarioActivo } from "./modules/usuarios/usuarios.service.js";
 
 const app = Fastify({
   logger: true,
@@ -80,13 +81,27 @@ app.get(
       request.user = user;
     },
   },
-  (socket, request) => {
+  async (socket, request) => {
+    // Revalida que la cuenta siga activa justo antes de registrar: cierra la
+    // carrera en la que un handshake resolvio el token con la cuenta activa,
+    // se pauso, y se registra despues de que un admin la desactivo (ese socket
+    // no estaria en el mapa al cerrar conexiones).
+    if (!(await revalidarUsuarioActivo(request.user!.id))) {
+      socket.close(4001, "cuenta desactivada");
+      return;
+    }
     registerConnection(socket, request.user!);
     socket.send(JSON.stringify({ type: "conectado", data: { userId: request.user!.id, rol: request.user!.rol } }));
     socket.on("message", async (raw) => {
       try {
         const message = JSON.parse(raw.toString()) as { type?: unknown; data?: unknown };
         if (message.type !== "posicion_actualizada") return;
+        // Revalida en cada mensaje: si desactivaron la cuenta con el socket ya
+        // abierto (y el cierre no alcanzo por una carrera), esto lo corta igual.
+        if (!(await revalidarUsuarioActivo(request.user!.id))) {
+          socket.close(4001, "cuenta desactivada");
+          return;
+        }
         const input = registrarPosicionBodySchema.parse(message.data);
         const posicion = await registrarPosicion(request.user!, input);
         socket.send(JSON.stringify({ type: "posicion_confirmada", data: { capturadoAt: posicion.capturadoAt } }));

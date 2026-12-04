@@ -6,6 +6,7 @@ import { hashPassword } from "../../lib/security.js";
 import { Errors, AppError } from "../../lib/errors.js";
 import type { AuthUser } from "../../plugins/auth.js";
 import { listarEncomiendasPorCreador, listarEncomiendasPorRemitente } from "../encomiendas/encomiendas.service.js";
+import { cerrarConexionesDeUsuario } from "../../realtime/broadcaster.js";
 import type { CrearUsuarioBody, rolUsuarioSchema } from "./usuarios.schemas.js";
 import type { z } from "zod";
 
@@ -165,6 +166,15 @@ export async function forzarResetPassword(actor: AuthUser, usuarioId: number, ne
   return { id: usuarioId };
 }
 
+// Chequeo barato de "la cuenta sigue activa". Lo usa el handler de WS para
+// revalidar antes de registrar la conexion y antes de procesar cada mensaje:
+// un socket autenticado en el handshake no debe seguir actuando si despues
+// desactivaron la cuenta.
+export async function revalidarUsuarioActivo(usuarioId: number): Promise<boolean> {
+  const [u] = await db.select({ activo: usuarios.activo }).from(usuarios).where(eq(usuarios.id, usuarioId)).limit(1);
+  return Boolean(u?.activo);
+}
+
 // Dar de baja (desactivar) un usuario sin borrarlo. Solo administrador. Al
 // desactivar se revocan todas sus sesiones activas: no podra loguear ni usar
 // un token vigente. La reactivacion es solo poner `activo: true`. Un
@@ -184,6 +194,10 @@ export async function actualizarActivoUsuario(actor: AuthUser, usuarioId: number
       await tx.update(sesiones).set({ revokedAt: ahora }).where(and(eq(sesiones.usuarioId, usuarioId), isNull(sesiones.revokedAt)));
     }
   });
+
+  // Despues del commit: cortar los WS vivos del usuario desactivado, si no un
+  // socket ya autenticado podria seguir enviando posiciones con el user cacheado.
+  if (!activo) cerrarConexionesDeUsuario(usuarioId);
 
   return { id: usuarioId, activo };
 }

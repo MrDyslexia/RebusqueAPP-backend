@@ -57,6 +57,24 @@ export function registerConnection(socket: WebSocket, user: AuthUser) {
 }
 
 /**
+ * Cierra todos los sockets abiertos de un usuario (proceso actual). Se usa al
+ * desactivar una cuenta: revocar las sesiones en BD no alcanza, porque un WS ya
+ * autenticado sigue procesando mensajes con el `request.user` cacheado del
+ * handshake. El 'close' dispara la limpieza de registerConnection.
+ */
+export function cerrarConexionesDeUsuario(usuarioId: number) {
+  const conns = connectionsByUser.get(usuarioId);
+  if (!conns) return;
+  for (const conn of [...conns]) {
+    try {
+      conn.socket.close(4001, "cuenta desactivada");
+    } catch {
+      conn.socket.terminate();
+    }
+  }
+}
+
+/**
  * "Sesion en tiempo real conectada" para un usuario: tiene el WS abierto en
  * ESTE proceso, no implica nada sobre GPS ni sobre que dispositivo fisico
  * es (ver usuarios.routes.ts, campo `realtimeConnected`).
