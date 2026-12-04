@@ -1,14 +1,12 @@
 import { and, eq, inArray, like, or, sql } from "drizzle-orm";
 import { db, pool } from "../src/db/index.js";
-import { dispositivos, encomiendas, encomiendaEstadoHistorial, posicionesConductor, reportesEntregaFallida, sesiones, sucursales, turnos, usuarios } from "../src/db/schema.js";
-import { DEMO_DOMAIN, DEMO_SUCURSALES } from "./demo.data.js";
+import { dispositivos, encomiendas, encomiendaEstadoHistorial, posicionesConductor, reportesEntregaFallida, sesiones, turnos, usuarios } from "../src/db/schema.js";
+import { DEMO_DOMAIN } from "./demo.data.js";
 
 export async function limpiarDemo() {
   return db.transaction(async (tx) => {
     const demoUsers = await tx.select({ id: usuarios.id }).from(usuarios).where(and(like(usuarios.email, `%${DEMO_DOMAIN}`), sql`${usuarios.id} <> 1`));
     const ids = demoUsers.map((r) => r.id);
-    const branchRows = await tx.select({ id: sucursales.id }).from(sucursales).where(inArray(sucursales.nombre, DEMO_SUCURSALES.map((s) => s.nombre)));
-    const branchIds = branchRows.map((b) => b.id);
     const parcelRows = ids.length ? await tx.select({ id: encomiendas.id }).from(encomiendas).where(or(inArray(encomiendas.remitenteId, ids), inArray(encomiendas.creadoPor, ids), inArray(encomiendas.conductorAsignadoId, ids))) : [];
     const parcelIds = parcelRows.map((p) => p.id);
     const removed: Record<string, number> = {};
@@ -24,7 +22,7 @@ export async function limpiarDemo() {
       removed.dispositivos = (await tx.delete(dispositivos).where(inArray(dispositivos.usuarioId, ids)).returning({ id: dispositivos.id })).length;
       removed.users = (await tx.delete(usuarios).where(and(inArray(usuarios.id, ids), like(usuarios.email, `%${DEMO_DOMAIN}`), sql`${usuarios.id} <> 1`)).returning({ id: usuarios.id })).length;
     }
-    if (branchIds.length) removed.sucursales = (await tx.delete(sucursales).where(inArray(sucursales.id, branchIds)).returning({ id: sucursales.id })).length;
+    // Las sucursales son datos reales del negocio: la limpieza nunca las toca.
     return removed;
   });
 }

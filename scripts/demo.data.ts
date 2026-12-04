@@ -3,10 +3,12 @@ import { generateCodigoQr, generateNumeroSeguimiento } from "../src/lib/ids.js";
 
 export const DEMO_PASSWORD = process.env.DEMO_PASSWORD ?? "Demo12345";
 export const DEMO_DOMAIN = "@demo.rebusque.test";
+// Sucursales REALES, tal como las publica elrebusque.cl (Contacto/Cobertura).
+// La demo no es duena de estas filas: el seed las reutiliza si ya existen y
+// limpiar-demo nunca las borra. El esquema no guarda telefono ni horario.
 export const DEMO_SUCURSALES = [
-  { nombre: "Sucursal Maipú", direccion: "Av. Pajaritos 1840, Maipú, Santiago" },
-  { nombre: "Sucursal Recoleta", direccion: "Av. Recoleta 2450, Recoleta, Santiago" },
-  { nombre: "Sucursal Santiago Centro", direccion: "San Diego 820, Santiago Centro, Santiago" },
+  { nombre: "Sucursal Maipú", direccion: "Belarmino Osorio 25, Maipú" },
+  { nombre: "Sucursal Recoleta", direccion: "Palestina 48, Recoleta" },
 ] as const;
 
 const people = [
@@ -119,8 +121,8 @@ export function buildDemoEncomiendas(users: { id: number; rol: string }[], sucur
   const executives = users.filter((u) => u.rol === "ejecutivo");
   const drivers = users.filter((u) => u.rol === "conductor");
   const clients = users.filter((u) => u.rol === "cliente");
-  if (executives.length !== 2 || drivers.length !== 8 || clients.length !== 14 || sucursalIds.length !== 3) {
-    throw new Error("Dataset demo requiere 2 ejecutivos, 8 conductores, 14 clientes y 3 sucursales");
+  if (executives.length !== 2 || drivers.length !== 8 || clients.length !== 14 || sucursalIds.length !== 2) {
+    throw new Error("Dataset demo requiere 2 ejecutivos, 8 conductores, 14 clientes y 2 sucursales");
   }
   const offsets = diasHistoricosPesados(now);
   return Array.from({ length: 120 }, (_, i) => {
@@ -134,8 +136,10 @@ export function buildDemoEncomiendas(users: { id: number; rol: string }[], sucur
     const nombre = destinatarios[i % destinatarios.length]!;
     const telefono = String(51_000_000 + i * 37).slice(-8);
     const motivo = estado === "en_sucursal" ? DEMO_FAILURE_MOTIVES[(i - 110) % DEMO_FAILURE_MOTIVES.length]! : undefined;
-    const sucursalOrigen = sucursalIds[(i * 2 + Math.floor(i / 9)) % sucursalIds.length]!;
-    const sucursalDestino = sucursalIds[(i * 5 + 1) % sucursalIds.length]!;
+    const origenIdx = (i * 2 + Math.floor(i / 9)) % sucursalIds.length;
+    const sucursalOrigen = sucursalIds[origenIdx]!;
+    // Con dos sucursales, el destino es siempre la otra (nunca de una sucursal a si misma).
+    const sucursalDestino = sucursalIds[(origenIdx + 1) % sucursalIds.length]!;
     return {
       numeroSeguimiento: generateNumeroSeguimiento(), codigoQr: generateCodigoQr(), remitenteId: clients[(i * 5 + Math.floor(i / 6)) % clients.length]!.id,
       destinatarioNombre: nombre, destinatarioTelefono: `+56 9 ${telefono.slice(0, 4)} ${telefono.slice(4)}`,

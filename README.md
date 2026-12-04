@@ -170,7 +170,7 @@ Es idempotente: si ya existe algún administrador, no hace nada.
 
 ### Datos demo
 
-`bun run seed:demo` crea cuentas y operaciones sintéticas idempotentemente. Usa `DEMO_PASSWORD` (por defecto `Demo12345`, 8–12 caracteres); `bun run seed:demo -- --reset` limpia antes de recrear. `bun run limpiar:demo` elimina filas demo identificadas por el dominio `@demo.rebusque.test` y las sucursales reservadas.
+`bun run seed:demo` crea cuentas y operaciones sintéticas idempotentemente. Usa `DEMO_PASSWORD` (por defecto `Demo12345`, 8–12 caracteres); `bun run seed:demo -- --reset` limpia antes de recrear. `bun run limpiar:demo` elimina las filas demo identificadas por el dominio `@demo.rebusque.test` (usuarios, turnos, encomiendas, historial, posiciones, sesiones). **Nunca borra sucursales**: son las reales de El Rebusque (Sucursal Maipú, Belarmino Osorio 25; Sucursal Recoleta, Palestina 48, según elrebusque.cl). El seed las reutiliza por nombre y solo crea las que falten; el esquema no guarda teléfono ni horario de atención.
 
 Para mantener conductores visibles en el mapa (posiciones caducan tras unos 20 segundos), iniciar API y luego ejecutar desde `backend/`:
 

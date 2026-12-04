@@ -18,8 +18,12 @@ async function main() {
     const adminRows = await tx.select({ id: usuarios.id }).from(usuarios).where(eq(usuarios.id, 1)).limit(1);
     const ownerId = adminRows[0]?.id ?? null;
     const insertedUsers = await tx.insert(usuarios).values(buildDemoUsers(passwordHash).map((u) => ({ ...u, creadoPor: ownerId }))).returning({ id: usuarios.id, rol: usuarios.rol });
-    const branches = await tx.insert(sucursales).values(DEMO_SUCURSALES.map((s) => ({ ...s, activa: true }))).returning({ id: sucursales.id });
-    const ids = branches.map((b) => b.id);
+    // Sucursales reales: se reutilizan si existen (por nombre) y solo se crean las que faltan.
+    const existentes = await tx.select({ id: sucursales.id, nombre: sucursales.nombre }).from(sucursales).where(inArray(sucursales.nombre, DEMO_SUCURSALES.map((s) => s.nombre)));
+    const faltantes = DEMO_SUCURSALES.filter((s) => !existentes.some((e) => e.nombre === s.nombre));
+    const creadas = faltantes.length ? await tx.insert(sucursales).values(faltantes.map((s) => ({ ...s, activa: true }))).returning({ id: sucursales.id, nombre: sucursales.nombre }) : [];
+    const branches = [...existentes, ...creadas];
+    const ids = DEMO_SUCURSALES.map((s) => branches.find((b) => b.nombre === s.nombre)!.id);
     const drivers = insertedUsers.filter((u) => u.rol === "conductor");
     const execs = insertedUsers.filter((u) => u.rol === "ejecutivo");
     const today = new Date();

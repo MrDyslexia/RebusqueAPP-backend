@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildDemoEncomiendas, buildDemoHistory, demoRut, estados } from "./demo.data.js";
+import { buildDemoEncomiendas, buildDemoHistory, DEMO_SUCURSALES, demoRut, estados } from "./demo.data.js";
 import { isValidRut } from "../src/lib/rut.js";
 
 describe("generadores demo", () => {
@@ -26,7 +26,7 @@ describe("generadores demo", () => {
       ...Array.from({ length: 8 }, (_, id) => ({ id: id + 3, rol: "conductor" })),
       ...Array.from({ length: 14 }, (_, id) => ({ id: id + 11, rol: "cliente" })),
     ];
-    const rows = buildDemoEncomiendas(users, [1, 2, 3], now);
+    const rows = buildDemoEncomiendas(users, [1, 2], now);
     expect(rows.some((row) => row.demoFinalState === "asignada" && row.conductorAsignadoId === 3 && row.createdAt.slice(0, 10) === now.toISOString().slice(0, 10))).toBe(true);
   });
   test("dataset demo tiene variedad profesional, precios y reloj operativo", () => {
@@ -36,7 +36,7 @@ describe("generadores demo", () => {
       ...Array.from({ length: 8 }, (_, i) => ({ id: i + 3, rol: "conductor" })),
       ...Array.from({ length: 14 }, (_, i) => ({ id: i + 11, rol: "cliente" })),
     ];
-    const rows = buildDemoEncomiendas(users, [101, 102, 103], now) as Array<Record<string, unknown>>;
+    const rows = buildDemoEncomiendas(users, [101, 102], now) as Array<Record<string, unknown>>;
     const text = (row: Record<string, unknown>, key: string) => String(row[key] ?? "");
     expect(rows).toHaveLength(120);
     expect(new Set(rows.map((r) => text(r, "destinatarioNombre"))).size).toBeGreaterThanOrEqual(50);
@@ -59,5 +59,25 @@ describe("generadores demo", () => {
     for (const driverId of users.filter((u) => u.rol === "conductor").map((u) => u.id)) {
       expect(rows.some((r) => text(r, "demoFinalState") === "asignada" && r.conductorAsignadoId === driverId && text(r, "createdAt").slice(0, 10) === now.toISOString().slice(0, 10))).toBe(true);
     }
+  });
+});
+
+describe("sucursales reales de El Rebusque", () => {
+  test("la demo usa exactamente las dos sucursales publicadas en elrebusque.cl", () => {
+    expect(DEMO_SUCURSALES.map((b) => b.nombre)).toEqual(["Sucursal Maipú", "Sucursal Recoleta"]);
+    expect(DEMO_SUCURSALES[0]!.direccion).toContain("Belarmino Osorio 25");
+    expect(DEMO_SUCURSALES[1]!.direccion).toContain("Palestina 48");
+  });
+
+  test("una encomienda entre sucursales nunca va de una sucursal a si misma", () => {
+    const users = [
+      ...[1, 2].map((id) => ({ id, rol: "ejecutivo" })),
+      ...Array.from({ length: 8 }, (_, i) => ({ id: 10 + i, rol: "conductor" })),
+      ...Array.from({ length: 14 }, (_, i) => ({ id: 30 + i, rol: "cliente" })),
+    ];
+    const rows = buildDemoEncomiendas(users, [101, 102], new Date("2026-12-04T15:00:00Z")) as Array<{ sucursalOrigenId: number | null; sucursalDestinoId: number | null }>;
+    const entre = rows.filter((r) => r.sucursalDestinoId !== null);
+    expect(entre.length).toBeGreaterThan(0);
+    for (const r of entre) expect(r.sucursalDestinoId).not.toBe(r.sucursalOrigenId);
   });
 });
