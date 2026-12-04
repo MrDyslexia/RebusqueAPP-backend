@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import {
   loginBodySchema,
   cambiarEmailPropioBodySchema,
+  cambiarPasswordPropiaBodySchema,
   recuperarPasswordBodySchema,
   restablecerPasswordBodySchema,
 } from "./auth.schemas.js";
@@ -9,6 +10,7 @@ import {
   login,
   logout,
   cambiarEmailPropio,
+  cambiarPasswordPropia,
   solicitarRecuperacionPassword,
   restablecerPassword,
 } from "./auth.service.js";
@@ -37,6 +39,12 @@ export async function authRoutes(app: FastifyInstance) {
     const body = cambiarEmailPropioBodySchema.parse(request.body);
     const result = await cambiarEmailPropio(request.user!, body.currentPassword, body.newEmail);
     return reply.send(result);
+  });
+
+  app.patch("/auth/password", { preHandler: app.authenticate }, async (request, reply) => {
+    const body = cambiarPasswordPropiaBodySchema.parse(request.body);
+    await cambiarPasswordPropia(request.user!, body.currentPassword, body.newPassword);
+    return reply.status(204).send();
   });
 
   // Siempre 202 con el mismo cuerpo exista o no la cuenta (no revela que RUT

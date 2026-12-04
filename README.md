@@ -130,6 +130,11 @@ Es idempotente: si ya existe algún administrador, no hace nada.
 - `PATCH /auth/email` — `{ currentPassword, newEmail }`. Cambia el propio correo,
   cualquier rol, requiere confirmar la contraseña actual. Efecto inmediato,
   sin correo de confirmación.
+- `PATCH /auth/password` — `{ currentPassword, newPassword }` (nueva: 8–12 caracteres,
+  distinta de la actual). Cambia la propia contraseña estando logueado. Responde `204`.
+  `401 wrong_password` si la actual no coincide, `400 password_igual` si no cambia.
+  **Conserva la sesión desde la que se hace el cambio**, revoca las demás e invalida
+  cualquier enlace de recuperación pendiente (todo en una transacción).
 - `GET /usuarios?rol=` — lista usuarios (sin `passwordHash`). `administrador`/`ejecutivo`.
   Filtro opcional por rol (ej. `?rol=conductor` para poblar selectores de asignación).
 - `POST /usuarios` — crea usuario. Requiere rol `administrador` (cualquier rol

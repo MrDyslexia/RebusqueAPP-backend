@@ -28,3 +28,12 @@ export const restablecerPasswordBodySchema = z.object({
     .max(12, "La contraseña no puede superar 12 caracteres"),
 });
 export type RestablecerPasswordBody = z.infer<typeof restablecerPasswordBodySchema>;
+
+export const cambiarPasswordPropiaBodySchema = z.object({
+  currentPassword: z.string().min(1).max(12, "La contraseña no puede superar 12 caracteres"),
+  newPassword: z
+    .string()
+    .min(8, "La contraseña debe tener al menos 8 caracteres")
+    .max(12, "La contraseña no puede superar 12 caracteres"),
+});
+export type CambiarPasswordPropiaBody = z.infer<typeof cambiarPasswordPropiaBodySchema>;

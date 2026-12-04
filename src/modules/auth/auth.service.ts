@@ -175,6 +175,33 @@ export async function cambiarEmailPropio(actor: AuthUser, currentPassword: strin
   return { id: usuario.id, email: newEmail };
 }
 
+// Cambio de contraseña estando logueado: exige la actual. Conserva la sesion
+// desde la que se hace el cambio y revoca las demas; ademas invalida cualquier
+// enlace de recuperacion pendiente (si alguien lo habia pedido, ya no sirve).
+export async function cambiarPasswordPropia(actor: AuthUser, currentPassword: string, newPassword: string) {
+  const [usuario] = await db.select().from(usuarios).where(eq(usuarios.id, actor.id)).limit(1);
+  if (!usuario) throw Errors.notFound("Usuario");
+
+  const passwordOk = await verifyPassword(currentPassword, usuario.passwordHash);
+  if (!passwordOk) throw Errors.wrongPassword();
+  if (currentPassword === newPassword) throw Errors.passwordIgual();
+
+  const passwordHash = await hashPassword(newPassword);
+  const ahora = new Date().toISOString();
+
+  await db.transaction(async (tx) => {
+    await tx.update(usuarios).set({ passwordHash, updatedAt: ahora }).where(eq(usuarios.id, actor.id));
+    await tx
+      .update(sesiones)
+      .set({ revokedAt: ahora })
+      .where(and(eq(sesiones.usuarioId, actor.id), isNull(sesiones.revokedAt), ne(sesiones.id, actor.sesionId)));
+    await tx
+      .update(passwordResetTokens)
+      .set({ usedAt: ahora })
+      .where(and(eq(passwordResetTokens.usuarioId, actor.id), isNull(passwordResetTokens.usedAt)));
+  });
+}
+
 // --- Recuperacion de contraseña por correo -------------------------------
 //
 // Se identifica por RUT (es el identificador de login) y el correo va al email
